@@ -1,12 +1,19 @@
 from quart import Blueprint, Response, request, render_template, redirect
 from math import ceil
 from re import match as re_match
+from urllib.parse import quote
 from .error import abort
 from bot import TelegramBot
 from bot.config import Telegram, Server
 from bot.modules.telegram import get_message, get_file_properties
 
 bp = Blueprint('main', __name__)
+
+def content_disposition(file_name: str) -> str:
+    # Quote the name so spaces, quotes and non-ASCII characters survive (RFC 6266).
+    fallback = file_name.encode('ascii', 'ignore').decode().replace('\\', '_').replace('"', '_')
+    fallback = ''.join(c if c.isprintable() else '_' for c in fallback) or 'file'
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(file_name, safe='')}"
 
 @bp.route('/')
 async def home():
@@ -44,7 +51,7 @@ async def transmit_file(file_id):
     content_length = total_bytes_to_stream
     headers = {
         'Content-Type': mime_type,
-        'Content-Disposition': f'attachment; filename={file_name}',
+        'Content-Disposition': content_disposition(file_name),
         'Content-Range': f'bytes {start}-{end}/{file_size}',
         'Accept-Ranges': 'bytes',
         'Content-Length': str(content_length),
